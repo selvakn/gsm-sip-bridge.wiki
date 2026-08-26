@@ -1,17 +1,40 @@
 ## Observed pending items
 
+*   \[ ] **RFC 4028 session refresh (`Supported: timer`) is not implemented.**
+    We never advertise `timer`, so nothing is broken today — but Jio's own
+    `183` carries `Require: timer` and `Session-Expires: 300` *unprompted*,
+    i.e. it will demand refreshes on a call that actually connects. If a
+    carrier ever gets a 2xx to us with `Require: timer`, RFC 4028 §7.4 makes
+    the refresh our obligation and a connected call would drop at the
+    session interval. Two consequences:
+    \- `[vowifi] originating_headers = ["supported"]` advertises `timer` and
+    is therefore a promise this client cannot keep. It is off by default
+    and documented as a hazard; it must not be turned on for a carrier
+    whose calls connect until this is implemented.
+    \- Confirmed live on Jio 2026-08-24: advertising `Supported: 100rel, timer`
+    made Jio escalate its `183` from `Require: timer` to
+    `Require: timer,100rel`, so the carrier does act on what we advertise.
+    Work: honour `Session-Expires`/`Min-SE` on the INVITE and its responses,
+    pick the refresher per §7.1, and send a re-INVITE or `UPDATE` at half the
+    interval. See
+    [docs/plans/jio-vowifi-outbound-480-followup.md](plans/jio-vowifi-outbound-480-followup).
+    Origin: the same "don't advertise extensions you don't implement" lesson
+    that produced the PRACK bug (`specs/037-p-early-media`).
+
 *   \[x] ~~Update docs about the sip listener mode~~ — README, architecture.md,
     configuration.md, observability.md, and RELEASE\_NOTES.md all cover
     `[sip_server]` mode as of 8.3.0, including the four hardening fixes
     that landed after the initial docs pass (digest replay/ordering,
     port-collision validation, wildcard listen\_addr, and cross-process
     metrics export).
+
 *   \[ ] Outbounds calls via the GSM (PC / VoLTE / VoWIFI), from pbx as well as sip client
     — **triaged 2026-08-06**: CS, VoWiFi, and PC/SC are audio-verified on real
     hardware (specs/025-outbound-calling T023/T072/T073); VoLTE specifically has
     never been independently exercised for *outbound* calling (T050e left this
     deliberately open). Believed to work — shares `ims::agent`'s origination code
     with VoWiFi — but unconfirmed. Plan: [docs/plans/volte-outbound-verification.md](plans/volte-outbound-verification).
+
 *   \[x] ~~Agent A's `dispatch_loop` (`ims/agent.rs`) blocks entirely for up to
     \~80s (`OUTBOUND_INVITE_TIMEOUT` + `OUTBOUND_RING_TIMEOUT` +
     `VETH_INVITE_TIMEOUT`) while `originate_and_bridge` waits on an
@@ -36,6 +59,7 @@
     phantom leg), and the line recovered to `Registered`/`can_answer`
     immediately.
     Plan: [docs/plans/dispatch-loop-interruptible-wait.md](plans/dispatch-loop-interruptible-wait).
+
 *   \[x] ~~Line 0's Gm TCP connection (VoWiFi ePDG tunnel) silently resets some
     minutes after registration with no reconnect logic~~ — **implemented in
     specs/028-gm-tcp-reconnect** (2026-08-07): an idle SIP OPTIONS keepalive
@@ -51,6 +75,7 @@
     to confirm against the original scenario** — never reproduced
     synthetically.
     Plan: [docs/plans/vowifi-gm-tcp-reconnect.md](plans/vowifi-gm-tcp-reconnect).
+
 *   \[x] ~~A specific attached Quectel EC20 (`2c7c:0125`, `EC20-CE-HDLG`) has one
     of its four generic serial ports (`/dev/ttyUSB1` in this session,
     found during specs/025-outbound-calling T023/T033 hardware
@@ -83,6 +108,7 @@
     physical `EC20-CE-HDLG` unit that found this — the literal kernel hang
     needs that specific hardware to reproduce.
     Plan: [docs/plans/ec20-bad-port-isolation.md](plans/ec20-bad-port-isolation).
+
 *   \[ ] `siptest` (specs/037-siptest-softphone) has no unified dialog engine —
     T026/T037 in that spec's task list. Registration runs as a blocking
     function in its own background thread, outbound calls run
@@ -97,6 +123,7 @@
     listener thread is blocked inside the first call. Fine for the
     current single-call-at-a-time scope; would block true concurrent-call
     support if that's ever needed.
+
 *   \[x] ~~Outbound call issue with Jio~~ — **resolved 2026-08-16**
     (specs/037-p-early-media): the caller heard silence instead of the
     carrier's pre-answer announcement (Jio: ~13.7s of `P-Early-Media`
@@ -105,6 +132,7 @@
     instead of discarding it until the real `200 OK`. Live-verified on
     pi@192.168.100.2 (real Jio line) with a real phone call — early
     media is now audible.
+
 *   \[ ] `siptest` (specs/037-siptest-softphone) has no early-media (`18x` +
     SDP) support — found live while verifying specs/037-p-early-media
     (2026-08-16). `sip/outbound.rs`'s response loop explicitly skips the
@@ -124,6 +152,7 @@
     "start the media session now" (RFC 3262/5009 early-media UAC
     behavior), the same asymmetry `ims::agent::origination` had to learn
     on the bridge side for this exact feature.
+
 *   \[ ] Jio VoWiFi outbound (MO) calls always end in `480` — **triaged
     2026-08-24**: every outbound call on the Jio line reaches an MSML
     media server, plays ~13.4s of early media, then gets `480
