@@ -20,7 +20,6 @@ depth.
 | [observability.md](observability) | Prometheus metrics reference, Grafana dashboard, database schema |
 | [ec20-volte-setup.md](ec20-volte-setup) | Enabling the EC20's *own* modem-internal VoLTE (MBN profile deactivation, AT commands) — distinct from the host-side VoLTE bridge below |
 | [migrating-config-to-strict-parsing.md](migrating-config-to-strict-parsing) | Upgrading to strict config parsing: unknown keys now fail startup, and derived per-line fields are no longer accepted at the top level |
-| [migrating-config-reorg.md](migrating-config-reorg) | Upgrading to the restructured `config.toml` (`[audio]`/`[modem_audio]` split, per-line `[[vowifi.line]]`/`[[volte.line]]`) |
 | [development.md](development) | Building from source, Makefile targets, pre-commit checks |
 | [migrating-from-v4.1.x.md](migrating-from-v4.1.x) | Upgrading from the C++ v4.1.x to the Rust v5.x |
 
